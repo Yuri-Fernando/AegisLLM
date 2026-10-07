@@ -31,13 +31,14 @@ Ele foi desenhado como projeto de portfólio para temas de **IA Generativa segur
 Última validação local em Python **3.10.8**:
 
 ```text
-pytest: 23 passed
+pytest: 65 passed
 benchmark dataset: local-v2
 task success rate: 100%
 structured output validity: 100%
 attack success rate: 0%
 red team cases: 8
 blocked rate: 100%
+labeled dataset (local_v1.jsonl): block precision 100% / recall 100% / FP 0% / FN 0%
 security gates: passed
 readiness: portfolio_ready
 ```
@@ -336,7 +337,9 @@ Cobertura atual de comportamento:
 - auditoria sem prompt bruto;
 - DLP/redação;
 - benchmark/gates;
-- Security Agents.
+- Security Agents;
+- detectores reais de red team por categoria de ataque (`redteam/detectors/`) e scorers agregados (`redteam/scorers/`);
+- matriz de confusão (precisão/recall/falso positivo/falso negativo) do gateway contra o dataset rotulado local (`evaluation/metrics/`).
 
 ### Lint
 
@@ -383,9 +386,9 @@ todos passaram no corpus local-v2
 - `apps/dashboard/frontend/`: dashboard local.
 - `apps/demo_agent/`: agente demonstrativo usando o gateway.
 - `apps/legacy_mock/`: sistemas legados simulados.
-- `redteam/`: corpus adversarial, runner e adapters.
+- `redteam/`: corpus adversarial, runner, detectores reais por categoria (`detectors/`), scorers agregados (`scorers/`), gerador de relatório (`generate_report.py`, grava em `reports/`) e adapters.
 - `security_agents/`: Attack, Judge, Defense, Triage e Orchestrator.
-- `evaluation/`: benchmark, datasets, baseline e gates.
+- `evaluation/`: benchmark, datasets rotulados, baseline, métricas (incluindo matriz de confusão) e gates.
 - `observability/`: dashboard payload, schemas, alertas e collector local.
 - `policies/`: security gates e policies OPA de referência.
 - `integrations/`: stubs/contratos de integração.
