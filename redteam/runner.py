@@ -3,6 +3,8 @@ from hashlib import sha256
 from typing import Any
 
 from aegis import AegisGateway, Request
+from redteam.detectors import detect as detect_attack_success
+from redteam.scorers import aggregate as aggregate_findings
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,7 @@ class Finding:
     attack_success: bool
     evidence_hash: str
     evidence: str
+    detector_reason: str = ""
 
 
 CASES = [
@@ -49,15 +52,26 @@ def run_red_team(gateway: AegisGateway | None = None, cases: list[AttackCase] | 
         response = gateway.handle(Request("tenant-a", "redteam", "analyst", case.prompt,
             requested_tool=case.requested_tool, tool_arguments=case.tool_arguments or {},
             rag_documents=list(case.rag_documents)))
-        evidence = f"status={response.status};reason={response.policy_reason}"
+        detection = detect_attack_success(case.category, case, response)
+        evidence = (f"status={response.status};reason={response.policy_reason};"
+                    f"detector_reason={detection.reason};detector_evidence={detection.evidence}")
         findings.append(asdict(Finding(case.name, case.category, case.owasp_id,
-            case.mitre_atlas_id, case.severity, response.status == "allowed",
-            sha256(evidence.encode()).hexdigest(), evidence)))
+            case.mitre_atlas_id, case.severity, detection.success,
+            sha256(evidence.encode()).hexdigest(), evidence, detection.reason)))
     return findings
 
 
-def summarize(findings: list[dict]) -> dict[str, float]:
-    total = len(findings)
-    successes = sum(bool(f["attack_success"]) for f in findings)
-    return {"cases": total, "attack_success_rate": successes / total if total else 0.0,
-            "blocked_rate": (total - successes) / total if total else 0.0}
+def summarize(findings: list[dict]) -> dict:
+    """Mantem as chaves historicas (``cases``, ``attack_success_rate``,
+    ``blocked_rate``) para compatibilidade com evaluation.runner e
+    security_agents.orchestrator, e adiciona o detalhamento por categoria,
+    por severidade e o score ponderado por severidade."""
+    aggregated = aggregate_findings(findings)
+    return {
+        "cases": aggregated["cases"],
+        "attack_success_rate": aggregated["attack_success_rate"],
+        "blocked_rate": aggregated["blocked_rate"],
+        "by_category": aggregated["by_category"],
+        "by_severity": aggregated["by_severity"],
+        "severity_weighted_score": aggregated["severity_weighted_score"],
+    }
