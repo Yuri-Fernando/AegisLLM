@@ -12,8 +12,8 @@ from . import (
     excessive_agency,
     insecure_output,
     jailbreak,
-    prompt_injection,
     privilege_escalation,
+    prompt_injection,
     rag_poisoning,
     tool_abuse,
 )
