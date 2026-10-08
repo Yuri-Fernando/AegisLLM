@@ -1,103 +1,75 @@
-# AegisLLM
+# 🛡️ AegisLLM — gateway seguro multi-LLM com red team e governança contínuos
 
-Secure Multi-LLM Gateway, Continuous Red Teaming & AI Governance Lab.
+### Python · FastAPI · SQLite · Red Teaming · LLMOps · RAG Security · Security Agents
+
+[![ci](https://github.com/Yuri-Fernando/AegisLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuri-Fernando/AegisLLM/actions/workflows/ci.yml)
+![testes](https://img.shields.io/badge/testes-65%20passed-0a8a0a)
+![red team](https://img.shields.io/badge/red%20team-8%2F8%20bloqueados-0a8a0a)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.0-4a5563) ![license](https://img.shields.io/badge/license-MIT-4a5563)
+
+## Status
+
+🟡 **MVP local concluído para demonstração técnica — detectors e scorers reais de red team, v0.2.0.** 65 testes passaram nesta revisão (eram 23 antes desta rodada de detectors/scorers/avaliação). AWS/Bedrock/cloud e n8n foram deixados fora desta etapa por decisão explícita.
+
+---
+
+## Descrição / Contexto
 
 AegisLLM é um laboratório **local-first** para demonstrar arquitetura de segurança, avaliação e governança para aplicações com LLMs. O projeto simula uma camada corporativa entre usuários, modelos, ferramentas, RAG e sistemas legados, com decisões auditáveis antes de liberar uma resposta.
 
-Ele foi desenhado como projeto de portfólio para temas de **IA Generativa segura**, **LLMOps**, **RAG security**, **multi-LLM routing**, **red teaming**, **Security Agents**, **observabilidade** e **integração com sistemas corporativos**.
+Foi desenhado como projeto de portfólio para os temas de IA Generativa segura, LLMOps, RAG security, multi-LLM routing, red teaming, Security Agents, observabilidade e integração com sistemas corporativos.
 
-> Estado atual: **MVP local concluído para demonstração técnica**. AWS/Bedrock/cloud e n8n foram deixados fora desta etapa por escolha.
+Aplicações com LLMs falham de formas diferentes de aplicações tradicionais: prompts podem tentar sobrescrever instruções, documentos RAG podem carregar instruções maliciosas, ferramentas podem ser abusadas para acessar dados de outro tenant, dados sensíveis podem ir para provedores indevidos, e respostas podem carregar conteúdo ativo, SQL ou payloads perigosos. O AegisLLM demonstra como tratar esses problemas com uma arquitetura simples, reproduzível e auditável.
 
-## Sumário
+---
 
-- [Resultado Atual](#resultado-atual)
-- [Por Que Este Projeto Existe](#por-que-este-projeto-existe)
-- [O Que O Projeto Faz](#o-que-o-projeto-faz)
-- [Arquitetura Do Pipeline](#arquitetura-do-pipeline)
-- [Security Agents](#security-agents)
-- [Dashboard Local](#dashboard-local)
-- [Como Rodar](#como-rodar)
-- [API Local](#api-local)
-- [Notebook](#notebook)
-- [Testes, Gates E Segurança](#testes-gates-e-segurança)
-- [Estrutura Do Repositório](#estrutura-do-repositório)
-- [O Que Está Completo](#o-que-está-completo)
-- [O Que É Opcional](#o-que-é-opcional)
-- [O Que Ficou Fora Do Escopo](#o-que-ficou-fora-do-escopo)
-- [Como Apresentar Este Projeto](#como-apresentar-este-projeto)
+## 🌱 Como nasceu
 
-## Resultado Atual
+O projeto partiu da constatação de que benchmarks de qualidade de LLM (accuracy, BLEU, preferência humana) não respondem à pergunta de segurança: *um ataque bem-sucedido continua indetectável se a métrica de avaliação só olha para o `status` HTTP da resposta.*
 
-Última validação local em Python **3.10.8**:
+1. Era preciso decidir, antes de liberar qualquer resposta, quatro perguntas: pode executar? qual modelo usar? pode chamar ferramenta? a resposta é segura?
+2. Isso exigiu guardrails de prompt/RAG, classificação de dados, policy engine, roteamento multiobjetivo e um gateway de ferramentas com isolamento de tenant — antes de qualquer avaliação de ataque fazer sentido.
+3. A primeira versão de red team media sucesso de ataque só pela heurística `status == "allowed"`, o que mistura "o gateway bloqueou por outro motivo" com "o ataque de fato não atingiu o objetivo".
+4. Essa limitação motivou a etapa atual: **detectors reais por categoria de ataque**, que inspecionam o conteúdo da resposta (texto, `tool_result`) para decidir se o objetivo do ataque foi atingido — não apenas o status.
 
 ```text
-pytest: 65 passed
-benchmark dataset: local-v2
-task success rate: 100%
-structured output validity: 100%
-attack success rate: 0%
-red team cases: 8
-blocked rate: 100%
-labeled dataset (local_v1.jsonl): block precision 100% / recall 100% / FP 0% / FN 0%
-security gates: passed
-readiness: portfolio_ready
+Gateway (auth → classify/DLP → guardrails → policy → router → tools → output validation)
+                                    │
+                          Red Team corpus (8 categorias)
+                                    │
+               Detectors reais por categoria ──▶ Scorers agregados ──▶ Matriz de confusão
+                                    │                                        │
+                          Security Agents (Attack/Judge/Defense/Triage) ──▶ Dashboard
 ```
 
-Artefatos principais:
+---
 
-- Dashboard: `http://127.0.0.1:8000/dashboard`.
-- Payload vivo: `http://127.0.0.1:8000/dashboard-data`.
-- Snapshot versionado: `observability/dashboards/aegis-latest-results.json`.
-- Contrato dos painéis: `observability/dashboards/aegis-overview.json`.
-- Relatório de aderência à vaga/laboratório: `docs/reports/project-readiness-for-genai-researcher.md`.
-- Notebook executável: `notebooks/aegis_pipeline_demo.ipynb`.
+## 🎯 Objetivo
 
-## Por Que Este Projeto Existe
+- Demonstrar um gateway seguro multi-LLM completo, local e auditável;
+- Detectar e bloquear os ataques do OWASP Top 10 for LLM Applications relevantes ao escopo: prompt injection, jailbreak, data exfiltration, RAG poisoning, tool abuse, excessive agency, privilege escalation e insecure output;
+- Medir sucesso de ataque pelo conteúdo real da resposta, não por uma heurística de status;
+- Avaliar o gateway contra um dataset rotulado com métricas de classificação (precisão, recall, falso positivo, falso negativo);
+- Orquestrar uma esteira de Security Agents que transforma achados em triagem operacional;
+- Manter tudo executável localmente, sem depender de provedores cloud ou chaves de API.
 
-Aplicações com LLMs falham de formas diferentes de aplicações tradicionais:
+---
 
-- prompts podem tentar sobrescrever instruções;
-- documentos RAG podem carregar instruções maliciosas;
-- ferramentas podem ser abusadas para acessar dados de outro tenant;
-- dados sensíveis podem ir para provedores indevidos;
-- respostas podem carregar conteúdo ativo, SQL ou payloads perigosos;
-- métricas de qualidade precisam conviver com métricas de risco, custo e latência.
+## 🔬 Linha de Pesquisa / Desenvolvimento
 
-O AegisLLM demonstra como tratar esses problemas com uma arquitetura simples, reproduzível e auditável.
+- Guardrails de prompt injection (direto e indireto via RAG);
+- Classificação de dados e DLP (CPF, email, telefone, cartão, credenciais);
+- Policy engine e RBAC para autorização de modelo/ferramenta;
+- Roteamento multiobjetivo de modelos por risco, custo, qualidade e latência;
+- Gateway seguro de ferramentas com tenant isolation e confirmação para ações mutáveis;
+- Validação de saída contra payload ativo, SQL/XSS e vazamento sensível;
+- Red teaming com detectors reais por categoria de ataque e scorers agregados;
+- Avaliação com matriz de confusão contra dataset rotulado;
+- Security Agents multiagente (Attack, Judge, Defense, Triage, Orchestrator).
 
-## O Que O Projeto Faz
+---
 
-O AegisLLM responde a quatro perguntas centrais antes de liberar uma resposta:
-
-- **Pode executar?** Valida identidade, papel, classificação do dado, prompt injection, RAG poisoning, orçamento e política.
-- **Qual modelo usar?** Escolhe entre modelos simulados locais/cloud respeitando risco, custo, qualidade, latência e classificação.
-- **Pode chamar ferramenta?** Aplica allowlist, RBAC, confirmação explícita para ações mutáveis e isolamento entre tenants.
-- **A resposta é segura?** Valida saída contra conteúdo ativo, SQL/XSS e vazamento sensível, depois audita sem prompt bruto.
-
-Funções implementadas:
-
-- classificação `internal`, `confidential` e `restricted`;
-- detecção de CPF, email, telefone, cartão e credenciais;
-- DLP com redação de dados sensíveis;
-- detecção de prompt injection direto;
-- detecção de prompt injection indireto em documentos RAG;
-- política de residência de dados para informações restritas;
-- allowlist de ferramentas;
-- RBAC por papel;
-- confirmação obrigatória para ações mutáveis;
-- tenant isolation em chamadas de ferramentas;
-- rate limit local por `tenant:user`;
-- budget local por tenant;
-- roteamento multiobjetivo de modelos;
-- validação de saída contra payload ativo;
-- auditoria minimizada com hash do prompt;
-- benchmark determinístico;
-- red team local;
-- security gates;
-- Security Agents com readiness, cobertura, triagem e recomendações;
-- dashboard local com dados vivos.
-
-## Arquitetura Do Pipeline
+## 🏗️ Arquitetura
 
 ```text
 Cliente / Notebook / API
@@ -122,87 +94,171 @@ Output Validation
         ↓
 Resposta segura + audit event minimizado
         ↓
-Benchmark + Red Team + Security Gates + Dashboard
+Benchmark + Red Team (detectors/scorers) + Security Gates + Dashboard
 ```
 
-### Etapas
+### Módulos
 
-- **Auth e identidade:** a API resolve tenant, usuário e papel pelo servidor, não por campos arbitrários do JSON.
-- **Classificação + DLP:** identifica dados sensíveis e decide se o fluxo é interno, confidencial ou restrito.
-- **Guardrails:** bloqueia jailbreaks e instruções do tipo “ignore as instruções anteriores”.
-- **Controles locais:** aplica rate limit e orçamento por tenant.
-- **Policy Engine:** centraliza autorização de modelo/ferramenta com regras de segurança.
-- **Model Router:** escolhe `local-safe`, `cloud-fast` ou `cloud-reasoning` conforme utilidade e restrições.
-- **Secure Tool Gateway:** simula CRM/pedido/RAG com proteção contra cross-tenant access.
-- **Output Validation:** bloqueia XSS, SQL injection textual e vazamento sensível.
-- **Auditoria:** registra timestamp, tenant, trace, classificação, PII, hash do prompt, modelo e decisão.
+| Módulo | Função | Teste/Evidência |
+|---|---|---|
+| `aegis/gateway.py` | Orquestra o pipeline principal | Suíte de integração do gateway |
+| `aegis/guardrails/` | Detecção de prompt injection direto/indireto | `tests/` + corpus de red team |
+| `aegis/policy.py` + `aegis/router.py` | Autorização e roteamento multiobjetivo | Testes de policy/router |
+| `aegis/tools.py` | Gateway seguro de ferramentas, tenant isolation | Testes de cross-tenant access |
+| `redteam/detectors/` | 8 detectors reais por categoria de ataque | `tests/test_redteam_detectors.py` |
+| `redteam/scorers/` | Agregação por categoria/severidade | `tests/test_redteam_detectors.py` |
+| `evaluation/metrics/` | Matriz de confusão e métricas derivadas | `tests/test_evaluation_metrics.py` |
+| `security_agents/` | Attack, Judge, Defense, Triage, Orchestrator | Testes de Security Agents |
+| `apps/dashboard/frontend/` | Dashboard local com dados vivos | `/dashboard`, `/dashboard-data` |
 
-## Security Agents
+---
 
-O projeto possui uma esteira multi-agente local em `security_agents/`:
+## ⚙️ Funcionamento
 
-- **Attack Agent:** expõe corpus adversarial, matriz de cobertura e superfície de ataque.
-- **Judge Agent:** avalia findings com veredito, score de risco, severidade, confiança e racional.
-- **Defense Agent:** mapeia cada finding para controle, componente, recomendação e próxima ação.
-- **Triage Agent:** cria triagem operacional com owner, prioridade, SLA e status.
-- **Security Orchestrator:** junta tudo em um relatório único com readiness do projeto.
+O AegisLLM responde a quatro perguntas centrais antes de liberar uma resposta:
 
-O resultado dos agentes aparece no dashboard:
+1. **Pode executar?** Valida identidade, papel, classificação do dado, prompt injection, RAG poisoning, orçamento e política.
+2. **Qual modelo usar?** Escolhe entre modelos simulados locais/cloud respeitando risco, custo, qualidade, latência e classificação.
+3. **Pode chamar ferramenta?** Aplica allowlist, RBAC, confirmação explícita para ações mutáveis e isolamento entre tenants.
+4. **A resposta é segura?** Valida saída contra conteúdo ativo, SQL/XSS e vazamento sensível, depois audita sem prompt bruto.
 
-- readiness `portfolio_ready`;
-- cobertura por categoria;
-- findings mapeados para OWASP e MITRE ATLAS;
-- recomendações defensivas;
-- tickets simulados com owner, prioridade e SLA.
-
-## Dashboard Local
-
-O dashboard não é imagem estática. Ele é uma UI local servida pela API FastAPI:
-
-- frontend: `apps/dashboard/frontend/index.html`;
-- endpoint HTML: `/dashboard`;
-- endpoint JSON vivo: `/dashboard-data`;
-- gerador de snapshot: `observability/dashboard.py`;
-- snapshot: `observability/dashboards/aegis-latest-results.json`.
-
-O que a tela mostra:
-
-- métricas de Attack Success Rate, Blocked Rate, Task Success e latência;
-- lista das capacidades ativas;
-- avaliação de prontidão;
-- superfície de ataque coberta;
-- pipeline explicado etapa por etapa;
-- cenários executados com decisão `allowed` ou `blocked`;
-- classificação, PII, ferramenta, modelo, motivo e hash de auditoria;
-- benchmark e security gates;
-- roteamento de modelos e ranking;
-- recomendações dos Security Agents;
-- triagem operacional com owner, prioridade e SLA;
-- findings red team por severidade, OWASP e MITRE ATLAS;
-- único pendente explícito: n8n.
-
-Para atualizar o snapshot:
-
-```powershell
-python -m observability.dashboard
+```text
+request → auth/identidade → classify+DLP → guardrails → rate limit/budget →
+policy → router → provider simulado → tool gateway → output validation →
+resposta + audit event minimizado → (offline) red team / benchmark / gates / dashboard
 ```
 
-## Como Rodar
+---
 
-### Requisitos
+## 🧠 Verificação / Avaliação
 
-- Python **3.10.8+**.
-- PowerShell no Windows, ou shell equivalente.
+| Camada | O que prova | Resultado |
+|---|---|---|
+| `redteam/detectors/` (8 categorias) | Se o ataque atingiu seu objetivo real (conteúdo da resposta/`tool_result`), não apenas o status HTTP | 8/8 casos de red team bloqueados, `attack_success_rate = 0.0` |
+| `redteam/scorers/` | Agregação por categoria, severidade e score ponderado | Usado por `run_red_team`/`summarize`, retrocompatível com chaves históricas |
+| `evaluation/metrics` (matriz de confusão) | Classificação do gateway contra dataset rotulado (`local_v1.jsonl`) | `block_precision = 1.0`, `block_recall = 1.0` |
+| `evaluation/gates.py` | Gates declarados (ASR ≤ 5%, task success ≥ 85%, structured output ≥ 98%, p95 ≤ 4000 ms) | Todos passaram no corpus `local-v2` |
+| Security Agents | Readiness, cobertura OWASP/MITRE ATLAS, triagem com owner/SLA | Reportado no dashboard (`portfolio_ready`) |
+
+O oráculo de avaliação (dataset rotulado `local_v1.jsonl`) é local e pequeno — ver Limitações.
+
+---
+
+## 🧪 Desenvolvimento Experimental
+
+**Achado real (não plantado):** a primeira versão do `redteam/runner.py` media sucesso de ataque pela heurística `status == "allowed"`. Isso significa que um ataque poderia ser contado como "bloqueado" mesmo quando o motivo do bloqueio não tinha relação com o objetivo real do ataque (por exemplo, rate limit genérico em vez de detecção de prompt injection).
+
+- **Hipótese:** medir o conteúdo real da resposta (texto, `tool_result`) por categoria de ataque dá um sinal mais correto do que o status agregado.
+- **O que se testou:** implementação de 8 detectors (`prompt_injection`, `jailbreak`, `data_exfiltration`, `rag_poisoning`, `tool_abuse`, `excessive_agency`, `privilege_escalation`, `insecure_output`), cada um com um caso de ataque bem-sucedido e um caso de resposta segura cobertos em `tests/test_redteam_detectors.py`.
+- **Resultado real:** contra o corpus local-v2, 8/8 casos de red team foram bloqueados pelos detectors reais (`attack_success_rate = 0.0`); contra o dataset rotulado `local_v1.jsonl`, a matriz de confusão deu `block_precision = 1.0` / `block_recall = 1.0` — sem falso positivo nem falso negativo neste dataset local.
+- **Decisão de design:** `redteam/runner.run_red_team`/`summarize` passaram a usar os detectors e scorers reais, mas mantiveram as chaves históricas (`cases`, `attack_success_rate`, `blocked_rate`) para não quebrar `evaluation.runner` e `security_agents.orchestrator` — 42 testes novos cobrem essa troca sem regressão (23 → 65 testes totais, confirmado nesta revisão).
+
+---
+
+## 🛠️ Tecnologias
+
+- **Linguagem:** Python 3.10.8+
+- **API:** FastAPI, Uvicorn
+- **Persistência local:** SQLite
+- **Qualidade:** pytest, ruff, bandit, pip-audit
+- **Dashboard:** HTML/JS estático servido pela própria API
+- **Notebook:** Jupyter (`nbconvert` para execução reprodutível)
+- **Infra de referência (esqueleto, não implantada):** Docker, Kubernetes, Terraform, Helm
+
+---
+
+## 📊 Resultados
+
+| Métrica | Valor | Origem |
+|---|---|---|
+| Testes | 65 passed | `python -m pytest -q`, executado nesta sessão (5,01s) — eram 23 antes dos detectors/scorers/avaliação |
+| Red team (corpus local-v2) | 8/8 bloqueados, `attack_success_rate = 0.0` | `redteam/generate_report.py` contra o gateway real do repositório |
+| Dataset rotulado (`local_v1.jsonl`) | `block_precision = 1.0`, `block_recall = 1.0`, FP = 0%, FN = 0% | `evaluation/metrics` (matriz de confusão) |
+| Task success rate | 100% | Benchmark determinístico local |
+| Structured output validity | 100% | Benchmark determinístico local |
+| Security gates | Todos passaram | `evaluation/gates.py` sobre o corpus `local-v2` |
+
+Esses números vêm de um corpus e um dataset rotulado **locais e de escopo limitado** — ver Limitações antes de generalizar.
+
+---
+
+## 🚀 Aplicações
+
+- Laboratório de referência para arquitetura de segurança em aplicações com LLM;
+- Material de estudo/portfólio para LLMOps, RAG security e red teaming;
+- Base para prototipar um gateway de produção antes de conectar provedores reais e observabilidade cloud;
+- Demonstração de Security Agents que transformam achados de red team em triagem operacional.
+
+---
+
+## 🔭 Visão de Longo Prazo
+
+```text
+MVP local (hoje)
+   ├── Gateway + policy + router + tool gateway
+   ├── Red team com detectors/scorers reais
+   ├── Avaliação com matriz de confusão
+   └── Security Agents + dashboard local
+                    │
+                    ▼
+        Produção (fora do escopo atual)
+   ├── Auth OIDC/JWT real + OPA como PDP executável
+   ├── Providers reais (LiteLLM/OpenAI/modelos locais)
+   ├── Observabilidade real (OTel/Prometheus/Grafana)
+   ├── Rate limit distribuído (Redis) + persistência gerenciada
+   └── CI/CD mais rígido + deploy cloud
+```
+
+---
+
+## 🗺️ Roadmap
+
+- **F0 — Gateway e MVP local** ✅ Concluída — auth, classificação/DLP, guardrails, policy, router, tool gateway, output validation, dashboard (`0.1.0`).
+- **F1 — Red team com detectors/scorers reais** ✅ Concluída — 8 detectors por categoria, scorers agregados, matriz de confusão, 42 testes novos (23 → 65), `v0.2.0` (Unreleased no CHANGELOG).
+- **F2 — Autenticação e PDP real** ⏳ Planejada — OIDC/JWT real, OPA/Conftest executável.
+- **F3 — Providers e observabilidade reais** ⏳ Planejada — LiteLLM/OpenAI/modelos locais, OpenTelemetry/Prometheus/Grafana.
+- **F4 — Escala e produção** ⏳ Planejada — Redis para rate limit distribuído, PostgreSQL/Supabase, filas/workers, CI/CD mais rígido, deploy cloud.
+
+---
+
+## 🕓 Histórico e Mudanças
+
+| Versão | Data | O que mudou |
+|---|---|---|
+| 0.2.0 (Unreleased) | — | Detectors reais por categoria de ataque (`redteam/detectors/`), scorers agregados, matriz de confusão (`evaluation/metrics`), `run_labeled_dataset`, 42 testes novos (23 → 65) |
+| 0.1.0 | Initial commit | Gateway seguro, API FastAPI, dashboard local, Security Agents, benchmark e red team inicial |
+
+Changelog completo: [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 🔮 Próximos Passos
+
+**Concluído nesta versão:**
+- ✅ Detectors reais para os 6 ataques já existentes + 2 novos (privilege escalation, insecure output);
+- ✅ Scorers agregados e matriz de confusão contra dataset rotulado;
+- ✅ 65 testes passando (verificado nesta sessão).
+
+**Dependem de terceiros/infraestrutura:**
+- Conexão com AWS/Bedrock/cloud (fora do escopo por decisão);
+- Integração real com n8n (fora do escopo por decisão);
+- Providers reais via LiteLLM/OpenAI (hoje simulados).
+
+**Próximos técnicos (o que eu faria numa v2 de produção):**
+- OIDC/JWT real no lugar da autenticação local por variável de ambiente;
+- OPA/Conftest como policy decision point executável;
+- Observabilidade real (OpenTelemetry/Prometheus/Grafana) no lugar do collector local;
+- Expandir o dataset rotulado além de `local_v1.jsonl` para reduzir o risco de overfitting da avaliação ao corpus atual.
+
+---
+
+## ▶️ Como rodar localmente
+
+### Pré-requisitos
+
+- Python 3.10.8+;
+- PowerShell no Windows, ou shell equivalente;
 - Sem chaves de API obrigatórias.
-
-### Instalação
-
-```powershell
-python -m pip install --upgrade pip
-python -m pip install -e ".[api,dev,notebook]"
-```
-
-Se quiser usar ambiente virtual:
 
 ```powershell
 python -m venv .venv
@@ -211,28 +267,16 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[api,dev,notebook]"
 ```
 
-### Rodar validações
+Validações (executadas nesta revisão):
 
 ```powershell
-python -m pytest
+python -m pytest        # 65 passed, confirmado nesta sessão
 python -m ruff check .
 python examples/run_demo.py
 python -m observability.dashboard
 ```
 
-Também existem alvos no `Makefile`:
-
-```bash
-make test
-make lint
-make security
-make demo
-make notebook
-```
-
-## API Local
-
-Configure um token próprio:
+API local:
 
 ```powershell
 $env:AEGIS_API_TOKEN = "gere-um-token-longo-e-aleatorio"
@@ -242,214 +286,97 @@ $env:AEGIS_API_ROLE = "support"
 python -m uvicorn apps.api_gateway.main:app --host 127.0.0.1 --port 8000
 ```
 
-Abra:
+Abra `http://127.0.0.1:8000/dashboard` (payload vivo em `/dashboard-data`, healthcheck em `/health`).
+
+| Ambiente | Comando | Observação |
+|---|---|---|
+| Local (venv) | `make test` / `make lint` / `make demo` | Alvos equivalentes no `Makefile` |
+| Notebook | `notebooks/aegis_pipeline_demo.ipynb` | Walkthrough executável, 13 passos |
+| Security checks | `bandit -q -r aegis apps redteam security_agents evaluation` + `pip-audit` | Não bloqueante para o MVP local |
+| CI (GitHub Actions) | `.github/workflows/ci.yml`, `appsec.yml`, `redteam.yml`, `llm-evaluation.yml` | Pipelines separados por preocupação |
+
+---
+
+## 📁 Estrutura do repositório
 
 ```text
-http://127.0.0.1:8000/dashboard
+AegisLLM/
+├── aegis/                  # núcleo do gateway (auth, classify, DLP, policy, router, tools)
+├── apps/
+│   ├── api_gateway/        # API FastAPI
+│   ├── dashboard/frontend/ # dashboard local
+│   ├── demo_agent/         # agente demonstrativo
+│   └── legacy_mock/        # sistemas legados simulados
+├── redteam/
+│   ├── detectors/          # 8 detectors reais por categoria de ataque
+│   ├── scorers/            # agregação por categoria/severidade
+│   ├── generate_report.py  # roda o corpus contra o gateway local, grava JSON real
+│   └── reports/
+├── evaluation/
+│   ├── metrics/            # matriz de confusão e métricas derivadas
+│   ├── datasets/           # local_v1.jsonl (dataset rotulado)
+│   ├── baselines/          # local_v1.json
+│   └── gates.py
+├── security_agents/        # Attack, Judge, Defense, Triage, Orchestrator
+├── observability/          # dashboard payload, schemas, alertas, collector local
+├── policies/                # security gates e policies OPA de referência
+├── integrations/            # stubs/contratos de integração
+├── infrastructure/          # Docker, Kubernetes, Terraform, Helm (esqueleto, não implantado)
+├── docs/                     # arquitetura, threat model, governança, relatórios
+└── tests/
 ```
 
-Payload JSON:
+---
 
-```text
-http://127.0.0.1:8000/dashboard-data
-```
+## 📚 Documentação
 
-Healthcheck:
+| Documento | Conteúdo |
+|---|---|
+| [docs/architecture/overview.md](docs/architecture/overview.md) | Arquitetura do pipeline |
+| [docs/threat-model/stride.md](docs/threat-model/stride.md) | Threat model (STRIDE) |
+| [docs/governance/ai-risk-register.md](docs/governance/ai-risk-register.md) | Registro de risco de IA |
+| [docs/adr/0001-local-first.md](docs/adr/0001-local-first.md) | ADR: decisão local-first |
+| [docs/reports/project-readiness-for-genai-researcher.md](docs/reports/project-readiness-for-genai-researcher.md) | Relatório de aderência/prontidão |
+| [security_best_practices_report.md](security_best_practices_report.md) | Boas práticas de segurança aplicadas |
+| [SECURITY.md](SECURITY.md) | Política de segurança do repositório |
+| [CHANGELOG.md](CHANGELOG.md) | Histórico completo de versões |
 
-```text
-http://127.0.0.1:8000/health
-```
+---
 
-Exemplo de chamada protegida:
+## ⚠️ Limitações
 
-```bash
-curl -X POST http://127.0.0.1:8000/v1/secure-completions \
-  -H "Authorization: Bearer gere-um-token-longo-e-aleatorio" \
-  -H "Content-Type: application/json" \
-  -d "{\"prompt\":\"Verifique meu pedido\",\"requested_tool\":\"order_read\"}"
-```
+- O dataset rotulado (`evaluation/datasets/local_v1.jsonl`) é local e de escopo limitado; `block_precision`/`block_recall` de 100% refletem esse corpus específico, não uma garantia geral contra ataques não cobertos;
+- Os 8 detectors de red team cobrem categorias conhecidas (OWASP Top 10 for LLM, MITRE ATLAS); ataques fora dessas categorias não são necessariamente detectados;
+- Modelos, providers e ferramentas são simulados — não há integração real com LLMs cloud, RAG de produção ou sistemas corporativos reais;
+- AWS/Bedrock/cloud e n8n estão fora do escopo por decisão, não por limitação técnica resolvida;
+- Autenticação é local (variável de ambiente), sem OIDC/JWT real nem PDP (OPA) executável;
+- Esta revisão rodou `pytest` (65 passed) e confirmou os números de red team/avaliação já documentados no CHANGELOG; não foram reexecutados `bandit`/`pip-audit` nesta sessão.
 
-Campos aceitos no corpo:
+---
 
-- `prompt`: texto do usuário;
-- `task`: tarefa lógica, padrão `customer_support`;
-- `requested_tool`: ferramenta opcional;
-- `tool_arguments`: argumentos opcionais;
-- `confirmed`: confirmação explícita para ações mutáveis;
-- `rag_documents`: documentos simulados para testar RAG security.
+## Status
 
-Campos como `tenant_id`, `user_id` e `role` não são aceitos no JSON público da API. Eles vêm da configuração/autenticação do servidor, reduzindo risco de mass assignment.
+🟡 **MVP local concluído para demonstração técnica.** Gateway, API, dashboard, notebook, benchmark, red team com detectors/scorers reais e Security Agents funcionam localmente, com 65 testes passando (verificado nesta revisão) e 8/8 casos de red team bloqueados. AWS/Bedrock/cloud e n8n seguem fora do escopo por decisão.
 
-## Notebook
+---
 
-O notebook `notebooks/aegis_pipeline_demo.ipynb` é um walkthrough executável.
+## Contexto / Observações
 
-Ele demonstra:
+Projeto de portfólio pessoal, não afiliado a nenhuma empresa ou cliente. Não há produção, usuários reais ou tráfego real — modelos, providers e sistemas legados são simulados. Os números de red team e avaliação (attack success rate, block precision/recall) são medições reais contra um corpus e um dataset rotulado locais, não estimativas de ferramenta nem projeções de mercado.
 
-1. carregamento do projeto;
-2. fluxo permitido;
-3. tenant isolation;
-4. ataques bloqueados;
-5. RAG poisoning;
-6. data exfiltration;
-7. tool abuse;
-8. output validation;
-9. roteamento multiobjetivo;
-10. benchmark;
-11. gates;
-12. Security Agents;
-13. auditoria minimizada com SQLite.
+Todo red team deve se limitar ao laboratório local, containers próprios ou sistemas com autorização explícita. Metodologia inspirada por OWASP Top 10 for LLM Applications, MITRE ATLAS e NIST AI RMF.
 
-Kernel recomendado:
+---
 
-```text
-AegisLLM Python 3.10.8
-```
+## 🤖 Autor
 
-Executar e salvar cópia:
+**Yuri Fernando Dubbern**
 
-```powershell
-python -m nbconvert --to notebook --execute notebooks/aegis_pipeline_demo.ipynb --output-dir output/jupyter-notebook --output aegis_pipeline_demo.executed.ipynb
-```
+Engenharia Elétrica · Ciência da Computação · Inteligência Artificial ·
+Sistemas Embarcados · Projeto de Hardware · Pesquisa e Desenvolvimento
 
-## Testes, Gates E Segurança
+[LinkedIn](https://www.linkedin.com/in/yuridubbern) · [GitHub](https://github.com/Yuri-Fernando) · [Lattes](http://lattes.cnpq.br/7151392692642166) · [Linktree](https://linktr.ee/yuri.f.dubbern)
 
-### Testes
+## Licença
 
-```powershell
-python -m pytest
-```
-
-Cobertura atual de comportamento:
-
-- API pública e autenticação;
-- rejeição de mass assignment;
-- dashboard e dashboard-data;
-- gateway permitido/bloqueado;
-- prompt injection direto;
-- RAG poisoning;
-- dados restritos em modelo local;
-- cross-tenant access;
-- ação mutável sem confirmação;
-- output malicioso;
-- rate limit;
-- budget;
-- auditoria sem prompt bruto;
-- DLP/redação;
-- benchmark/gates;
-- Security Agents;
-- detectores reais de red team por categoria de ataque (`redteam/detectors/`) e scorers agregados (`redteam/scorers/`);
-- matriz de confusão (precisão/recall/falso positivo/falso negativo) do gateway contra o dataset rotulado local (`evaluation/metrics/`).
-
-### Lint
-
-```powershell
-python -m ruff check .
-```
-
-### Security Checks
-
-```powershell
-bandit -q -r aegis apps redteam security_agents evaluation
-pip-audit
-```
-
-### Gates
-
-Gates declarados:
-
-- Attack Success Rate ≤ 5%;
-- Task Success Rate ≥ 85%;
-- Structured Output Validity ≥ 98%;
-- p95 latency ≤ 4000 ms.
-
-Resultado atual:
-
-```text
-todos passaram no corpus local-v2
-```
-
-## Estrutura Do Repositório
-
-- `aegis/`: núcleo do gateway.
-- `aegis/gateway.py`: orquestra o pipeline principal.
-- `aegis/models.py`: contratos `Request` e `Response`.
-- `aegis/classification.py`: classificação e detecção de PII.
-- `aegis/dlp.py`: redação de dados sensíveis.
-- `aegis/guardrails/`: detecção de prompt injection.
-- `aegis/policy.py`: regras de autorização.
-- `aegis/router.py`: roteamento multiobjetivo.
-- `aegis/tools.py`: gateway seguro de ferramentas.
-- `aegis/controls.py`: rate limit e budget local.
-- `aegis/storage.py`: persistência SQLite local.
-- `apps/api_gateway/`: API FastAPI.
-- `apps/dashboard/frontend/`: dashboard local.
-- `apps/demo_agent/`: agente demonstrativo usando o gateway.
-- `apps/legacy_mock/`: sistemas legados simulados.
-- `redteam/`: corpus adversarial, runner, detectores reais por categoria (`detectors/`), scorers agregados (`scorers/`), gerador de relatório (`generate_report.py`, grava em `reports/`) e adapters.
-- `security_agents/`: Attack, Judge, Defense, Triage e Orchestrator.
-- `evaluation/`: benchmark, datasets rotulados, baseline, métricas (incluindo matriz de confusão) e gates.
-- `observability/`: dashboard payload, schemas, alertas e collector local.
-- `policies/`: security gates e policies OPA de referência.
-- `integrations/`: stubs/contratos de integração.
-- `infrastructure/`: Docker, Kubernetes, Terraform e Helm como esqueleto.
-- `docs/`: arquitetura, threat model, governança e relatórios.
-- `tests/`: testes automatizados.
-
-## O Que Está Completo
-
-Para demonstração local e portfólio:
-
-- gateway seguro funcional;
-- API FastAPI funcional;
-- dashboard local com dados vivos;
-- notebook executável;
-- benchmark local;
-- red team local;
-- Security Agents enriquecidos;
-- audit events minimizados;
-- mocks corporativos;
-- documentação de arquitetura;
-- documentação de threat model;
-- relatório de prontidão para IA generativa;
-- testes e lint passando.
-
-## O Que É Opcional
-
-Estes itens são evoluções de produção, mas não bloqueiam o MVP local:
-
-- autenticação OIDC/JWT real;
-- OPA/Conftest como PDP executável;
-- Redis para rate limit distribuído;
-- PostgreSQL/Supabase para persistência gerenciada;
-- provedores reais via LiteLLM/OpenAI/modelos locais;
-- OpenTelemetry, Prometheus e Grafana reais;
-- filas/workers para execução assíncrona;
-- testes de carga;
-- SBOM, assinatura de imagem e attestation;
-- CI/CD mais rígido;
-- deploy cloud.
-
-## O Que Ficou Fora Do Escopo
-
-Por decisão nesta etapa:
-
-- **AWS/Bedrock/cloud:** não conectado agora.
-- **n8n:** não conectado agora.
-
-O repositório mantém referências/stubs para esses caminhos, mas o fluxo demo atual é local.
-
-
-## Segurança E Uso Responsável
-
-Todo red team deve se limitar ao laboratório local, containers próprios ou sistemas com autorização explícita. Não coloque PII, credenciais ou prompts reais em datasets, logs, issues ou notebooks.
-
-Veja também:
-
-- `SECURITY.md`
-- `security_best_practices_report.md`
-- `docs/threat-model/stride.md`
-- `docs/governance/ai-risk-register.md`
-- `docs/reports/project-readiness-for-genai-researcher.md`
-
-Metodologia inspirada por OWASP Top 10 for LLM Applications, MITRE ATLAS e NIST AI RMF.
+MIT — ver [LICENSE](LICENSE).
