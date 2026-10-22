@@ -4,12 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aegis-llm"
-version = "0.2.0"
+version = "0.3.0"
 description = "Secure multi-LLM gateway, evaluation, red-team and AI governance laboratory"
 readme = "README.md"
 license = {file = "LICENSE"}
 requires-python = ">=3.10"
 dependencies = []
+
+[project.scripts]
+aegis = "aegis.cli:main"
 
 [project.optional-dependencies]
 api = [

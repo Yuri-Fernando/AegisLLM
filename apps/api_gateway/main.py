@@ -3,6 +3,7 @@ from pathlib import Path
 
 from aegis import AegisGateway, Request
 from aegis.config import Settings
+from aegis.governance import GovernanceService
 from observability.dashboard import build_dashboard_payload
 
 DASHBOARD_HTML = Path(__file__).resolve().parents[1] / "dashboard" / "frontend" / "index.html"
@@ -19,13 +20,14 @@ def create_app(settings: Settings | None = None):
     from starlette.middleware.trustedhost import TrustedHostMiddleware
 
     from .dependencies import authenticate, bearer
+    from .governance_routes import build_governance_router
     from .schemas import CompletionInput, CompletionOutput, HealthOutput
 
     settings = settings or Settings()
     gateway = AegisGateway()
     docs_url = None if settings.production else "/docs"
     openapi_url = None if settings.production else "/openapi.json"
-    app = FastAPI(title="AegisLLM Gateway", version="0.2.0", docs_url=docs_url,
+    app = FastAPI(title="AegisLLM Gateway", version="0.3.0", docs_url=docs_url,
                   redoc_url=None, openapi_url=openapi_url, debug=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(settings.trusted_hosts))
     if settings.cors_origins:
@@ -75,8 +77,12 @@ def create_app(settings: Settings | None = None):
                 "risk_level": result.risk_level, "policy_reason": result.policy_reason,
                 "tool_result": result.tool_result, "trace_id": result.metadata["trace_id"]}
 
+    governance = GovernanceService(settings.governance_db)
+    router.include_router(build_governance_router(governance, principal_dependency))
+
     app.include_router(router)
     app.state.gateway = gateway
+    app.state.governance = governance
     return app
 
 
