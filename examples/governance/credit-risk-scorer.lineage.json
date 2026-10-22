@@ -1,0 +1,16 @@
+{
+  "namespace": "aegis",
+  "nodes": [
+    {"node_id": "raw-credit-2026q3", "kind": "dataset", "version": "1"},
+    {"node_id": "features-credit-v3", "kind": "feature_set", "version": "3"},
+    {"node_id": "training-credit-202610", "kind": "training_dataset", "version": "202610"},
+    {"node_id": "credit-risk-scorer", "kind": "model", "version": "3.1.0"},
+    {"node_id": "endpoint-credit-v3", "kind": "endpoint", "version": "3"}
+  ],
+  "edges": [
+    {"source": "raw-credit-2026q3", "target": "features-credit-v3", "job": "feature-engineering"},
+    {"source": "features-credit-v3", "target": "training-credit-202610", "job": "split-and-freeze"},
+    {"source": "training-credit-202610", "target": "credit-risk-scorer", "job": "training"},
+    {"source": "credit-risk-scorer", "target": "endpoint-credit-v3", "job": "deploy"}
+  ]
+}

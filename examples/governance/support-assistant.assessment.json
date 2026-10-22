@@ -1,0 +1,21 @@
+{
+  "system_id": "support-assistant",
+  "purpose": "Responder dúvidas de clientes sobre pedidos com RAG sobre a base de conhecimento.",
+  "assessor": "governanca-ia",
+  "potential_harm": 1,
+  "data_sensitivity": 2,
+  "affected_population": 1,
+  "bias_risk": 1,
+  "privacy_risk": 2,
+  "security_risk": 2,
+  "explainability_requirement": 1,
+  "profile": {
+    "domain": "customer_support",
+    "personal_data": true,
+    "automated_decision": false,
+    "human_oversight": true,
+    "interacts_with_people": true,
+    "generates_content": true,
+    "third_party_model": true
+  }
+}

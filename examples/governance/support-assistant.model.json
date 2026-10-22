@@ -1,0 +1,13 @@
+{
+  "model_id": "support-assistant",
+  "owner": "Time de Atendimento Digital",
+  "business_owner": "Gerência de Suporte",
+  "technical_owner": "Plataforma de IA",
+  "purpose": "Assistente conversacional que responde dúvidas de clientes sobre pedidos, com RAG sobre a base de conhecimento.",
+  "model_type": "LLM com RAG",
+  "provider": "cloud-llm-ficticio",
+  "version": "1.2.0",
+  "dataset": "kb-suporte-v4",
+  "personal_data": true,
+  "deployment_status": "staging"
+}

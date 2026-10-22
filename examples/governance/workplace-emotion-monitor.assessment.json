@@ -1,0 +1,20 @@
+{
+  "system_id": "workplace-emotion-monitor",
+  "purpose": "Inferir emoções de colaboradores por câmera durante o expediente.",
+  "assessor": "governanca-ia",
+  "potential_harm": 3,
+  "data_sensitivity": 3,
+  "affected_population": 1,
+  "bias_risk": 3,
+  "privacy_risk": 3,
+  "security_risk": 1,
+  "explainability_requirement": 2,
+  "profile": {
+    "domain": "employment",
+    "prohibited_practices": ["emotion_inference_workplace_education"],
+    "personal_data": true,
+    "sensitive_data": true,
+    "automated_decision": true,
+    "human_oversight": false
+  }
+}

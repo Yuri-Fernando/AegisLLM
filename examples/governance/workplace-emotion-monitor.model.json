@@ -1,0 +1,13 @@
+{
+  "model_id": "workplace-emotion-monitor",
+  "owner": "Time de Pessoas",
+  "business_owner": "RH",
+  "technical_owner": "Visão Computacional",
+  "purpose": "Inferir emoções de colaboradores por câmera durante o expediente (exemplo fictício de prática vedada).",
+  "model_type": "Visão computacional",
+  "provider": "interno",
+  "version": "0.1.0",
+  "dataset": "frames-escritorio",
+  "personal_data": true,
+  "deployment_status": "planned"
+}

@@ -16,6 +16,7 @@ class Settings:
     trusted_hosts: tuple[str, ...] = _csv("AEGIS_TRUSTED_HOSTS", "localhost,127.0.0.1,testserver")
     cors_origins: tuple[str, ...] = _csv("AEGIS_CORS_ORIGINS", "")
     max_body_bytes: int = int(os.getenv("AEGIS_MAX_BODY_BYTES", "16384"))
+    governance_db: str = os.getenv("AEGIS_GOVERNANCE_DB", ":memory:")
 
     @property
     def production(self) -> bool:

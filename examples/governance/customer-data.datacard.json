@@ -1,0 +1,9 @@
+{
+  "dataset_id": "base-credito-2026q3",
+  "description": "Base sintética de exemplo para a demonstração de data card (não contém pessoas reais).",
+  "owner": "Ciência de Dados",
+  "source": "gerada sinteticamente para o exemplo",
+  "contains_personal_data": true,
+  "contains_sensitive_data": false,
+  "known_biases": ["distribuição de renda sintética não representa a população real"]
+}

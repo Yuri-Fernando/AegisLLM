@@ -1,0 +1,13 @@
+{
+  "model_id": "credit-risk-scorer",
+  "owner": "Time de Modelos de Crédito",
+  "business_owner": "Diretoria de Risco",
+  "technical_owner": "Ciência de Dados",
+  "purpose": "Score de inadimplência para apoiar decisão de limite de crédito de pessoas físicas.",
+  "model_type": "Gradient boosting",
+  "provider": "interno",
+  "version": "3.1.0",
+  "dataset": "base-credito-2026q3",
+  "personal_data": true,
+  "deployment_status": "development"
+}

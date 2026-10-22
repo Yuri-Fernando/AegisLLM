@@ -1,0 +1,20 @@
+{
+  "system_id": "credit-risk-scorer",
+  "purpose": "Score de inadimplência para apoiar decisão de limite de crédito de pessoas físicas.",
+  "assessor": "governanca-ia",
+  "potential_harm": 3,
+  "data_sensitivity": 2,
+  "affected_population": 2,
+  "bias_risk": 3,
+  "privacy_risk": 2,
+  "security_risk": 1,
+  "explainability_requirement": 3,
+  "profile": {
+    "domain": "credit_scoring",
+    "personal_data": true,
+    "automated_decision": true,
+    "legal_or_similar_effect": true,
+    "human_oversight": true,
+    "third_party_model": false
+  }
+}
