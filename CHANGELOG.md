@@ -4,6 +4,40 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.3.0] - 2026-10-20 (working tree, ainda não commitado)
+
+Construído sobre o conteúdo da 0.2.0 listado abaixo em `[Unreleased]`.
+
+### Added
+
+- `aegis/governance/`: plano de controle de governança de IA, em biblioteca padrão + SQLite:
+  `model_inventory` (campos de dono, finalidade, dados, risco, implantação, aprovação e revisão),
+  `risk_classification` (LOW/LIMITED/HIGH/PROHIBITED por regras explicáveis), `impact_assessment`
+  (score 0-100, classe, decisão APPROVE/RESTRICTED/HUMAN_REVIEW_REQUIRED/REJECT, gera
+  `AI_IMPACT_ASSESSMENT.md/.json`), `approval_workflow` (transições válidas, segregação de funções,
+  aprovação vinculada ao hash da avaliação, expiração e revogação), `audit_trail` (append-only com hash
+  encadeado), `policy_registry` (7 políticas padrão), `data_lineage` (grafo sem ciclos + export no formato
+  OpenLineage), `compliance_mapping` (12 controles → NIST AI RMF, EU AI Act, LGPD, DAMA-DMBOK, apenas como
+  evidência de apoio), `model_cards`, `data_cards`, `governance_report` e a fachada `GovernanceService`.
+- CLI `python -m aegis governance ...` (`aegis governance` após instalar o pacote) incluindo `demo`.
+- Rotas `/v1/governance` na API do gateway (404/403/409/422 mapeados a regras de governança) e a
+  configuração `AEGIS_GOVERNANCE_DB`.
+- `examples/governance/` com três sistemas de IA fictícios (LIMITED, HIGH, PROHIBITED), grafo de linhagem
+  e data card de exemplo; `docs/governance.md`.
+- 50 testes novos (`tests/test_governance.py`, `tests/test_governance_api_cli.py`): CRUD do inventário, os
+  quatro níveis de risco, PROHIBITED bloqueado, transições inválidas, aprovação obsoleta/expirada/revogada,
+  trilha adulterada, ciclo de linhagem, ausência de alegações de conformidade no mapeamento, API e CLI.
+
+### Changed
+
+- Versão do pacote e da API para 0.3.0; entrada `aegis` em `[project.scripts]`.
+- Suíte: 65 → 115 testes passando; `ruff` e `mypy` limpos nos arquivos novos.
+
+### Not done
+
+- Pesos do score e intervalos de revisão não foram calibrados com especialistas.
+- Export OpenLineage não foi validado contra Marquez/DataHub; referências normativas são indicativas.
+
 ## [Unreleased]
 
 ### Added

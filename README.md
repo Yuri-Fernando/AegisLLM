@@ -3,13 +3,13 @@
 ### Python · FastAPI · SQLite · Red Teaming · LLMOps · RAG Security · Security Agents
 
 [![ci](https://github.com/Yuri-Fernando/AegisLLM/actions/workflows/ci.yml/badge.svg)](https://github.com/Yuri-Fernando/AegisLLM/actions/workflows/ci.yml)
-![testes](https://img.shields.io/badge/testes-65%20passed-0a8a0a)
+![testes](https://img.shields.io/badge/testes-115%20passed-0a8a0a)
 ![red team](https://img.shields.io/badge/red%20team-8%2F8%20bloqueados-0a8a0a)
-![versão](https://img.shields.io/badge/vers%C3%A3o-v0.2.0-4a5563) ![license](https://img.shields.io/badge/license-MIT-4a5563)
+![versão](https://img.shields.io/badge/vers%C3%A3o-v0.3.0-4a5563) ![license](https://img.shields.io/badge/license-MIT-4a5563)
 
 ## Status
 
-🟡 **MVP local concluído para demonstração técnica — detectors e scorers reais de red team, v0.2.0.** 65 testes passaram nesta revisão (eram 23 antes desta rodada de detectors/scorers/avaliação). AWS/Bedrock/cloud e n8n foram deixados fora desta etapa por decisão explícita.
+🟡 **MVP local concluído para demonstração técnica — red team com detectors/scorers reais (v0.2.0) e módulo de governança de IA (v0.3.0).** 115 testes passaram nesta revisão (65 anteriores + 50 do módulo de governança). O módulo de governança gera *evidências de apoio* (inventário, classificação de risco, avaliação de impacto, aprovação com trilha de auditoria, linhagem); não certifica conformidade com nenhuma norma. AWS/Bedrock/cloud e n8n seguem fora do escopo por decisão explícita.
 
 ---
 
@@ -105,11 +105,27 @@ Benchmark + Red Team (detectors/scorers) + Security Gates + Dashboard
 | `aegis/guardrails/` | Detecção de prompt injection direto/indireto | `tests/` + corpus de red team |
 | `aegis/policy.py` + `aegis/router.py` | Autorização e roteamento multiobjetivo | Testes de policy/router |
 | `aegis/tools.py` | Gateway seguro de ferramentas, tenant isolation | Testes de cross-tenant access |
+| `aegis/governance/` | Inventário de modelos, classificação de risco (LOW/LIMITED/HIGH/PROHIBITED), avaliação de impacto, aprovação humana com auditoria encadeada, linhagem (export OpenLineage), políticas, mapeamento de evidências, model/data cards, relatório | `tests/test_governance.py`, `tests/test_governance_api_cli.py` · [docs/governance.md](docs/governance.md) |
 | `redteam/detectors/` | 8 detectors reais por categoria de ataque | `tests/test_redteam_detectors.py` |
 | `redteam/scorers/` | Agregação por categoria/severidade | `tests/test_redteam_detectors.py` |
 | `evaluation/metrics/` | Matriz de confusão e métricas derivadas | `tests/test_evaluation_metrics.py` |
 | `security_agents/` | Attack, Judge, Defense, Triage, Orchestrator | Testes de Security Agents |
 | `apps/dashboard/frontend/` | Dashboard local com dados vivos | `/dashboard`, `/dashboard-data` |
+
+### Módulos de governança (v0.3.0)
+
+Detalhe, fluxo e limites em [`docs/governance.md`](docs/governance.md). Testes em `tests/test_governance.py` (34 funções) e `tests/test_governance_api_cli.py` (8 funções — API e CLI): 50 casos novos; a suíte completa soma 115.
+
+| Módulo (`aegis/governance/`) | Função | Teste/Evidência |
+|---|---|---|
+| `model_inventory` | Inventário de modelos/sistemas (dono, finalidade, dados, risco, aprovação, revisão) | `test_inventory_crud_and_validation`, `test_overdue_reviews_follow_risk_based_interval` |
+| `risk_classification` | `LOW`/`LIMITED`/`HIGH`/`PROHIBITED` por regras determinísticas com `rule_id` | `test_classification_levels`, `test_prohibited_dominates_other_rules_and_unknown_practice_fails` |
+| `impact_assessment` | Questionário → score 0–100 → decisão; gera `AI_IMPACT_ASSESSMENT.md/.json` | `test_assessment_extremes_and_decisions`, `test_assessment_hash_is_deterministic_and_input_sensitive` |
+| `approval_workflow` + `audit_trail` | Aprovação humana com segregação de funções, expiração e trilha encadeada append-only | `test_separation_of_duties_and_roles`, `test_approval_expires`, `test_audit_trail_is_append_only_and_tamper_evident` |
+| `policy_registry` | 7 políticas padrão com gate `BLOCKER`/`WARNING` | `test_policy_gate_blocks_until_requirements_are_met` |
+| `data_lineage` | Grafo sem ciclos e export no formato `RunEvent` do OpenLineage (não validado contra Marquez/DataHub) | `test_lineage_traversal_and_cycle_protection`, `test_openlineage_export_shape_and_determinism` |
+| `compliance_mapping` | Matriz de evidências por controle (NIST AI RMF, EU AI Act, LGPD, DAMA-DMBOK) — apoio documental, nunca certificação | `test_evidence_matrix_never_claims_compliance` |
+| `model_cards`, `data_cards`, `governance_report` | Documentos gerados; o que falta aparece como “Não informado” | `test_model_card_does_not_invent_metrics`, `test_data_card_reports_documentation_gaps` |
 
 ---
 
@@ -171,9 +187,10 @@ O oráculo de avaliação (dataset rotulado `local_v1.jsonl`) é local e pequeno
 
 | Métrica | Valor | Origem |
 |---|---|---|
-| Testes | 65 passed | `python -m pytest -q`, executado nesta sessão (5,01s) — eram 23 antes dos detectors/scorers/avaliação |
+| Testes | 115 passed | `python -m pytest -q tests`, executado nesta revisão (83 s) — 23 na v0.1.0, 65 na v0.2.0 (detectors/scorers/avaliação) e 115 na v0.3.0 (+50 de governança: 42 funções de teste em `tests/test_governance.py` e `tests/test_governance_api_cli.py`, que viram 50 casos com parametrização) |
 | Red team (corpus local-v2) | 8/8 bloqueados, `attack_success_rate = 0.0` | `redteam/generate_report.py` contra o gateway real do repositório |
 | Dataset rotulado (`local_v1.jsonl`) | `block_precision = 1.0`, `block_recall = 1.0`, FP = 0%, FN = 0% | `evaluation/metrics` (matriz de confusão) |
+| Governança (v0.3.0) | 12 controles `GOV-01…12` mapeados; estados `EVIDENCE_PRESENT`/`EVIDENCE_MISSING`, nunca “conforme” | `aegis/governance/compliance_mapping.py`, `test_evidence_matrix_never_claims_compliance` |
 | Task success rate | 100% | Benchmark determinístico local |
 | Structured output validity | 100% | Benchmark determinístico local |
 | Security gates | Todos passaram | `evaluation/gates.py` sobre o corpus `local-v2` |
@@ -215,6 +232,7 @@ MVP local (hoje)
 
 - **F0 — Gateway e MVP local** ✅ Concluída — auth, classificação/DLP, guardrails, policy, router, tool gateway, output validation, dashboard (`0.1.0`).
 - **F1 — Red team com detectors/scorers reais** ✅ Concluída — 8 detectors por categoria, scorers agregados, matriz de confusão, 42 testes novos (23 → 65), `v0.2.0` (Unreleased no CHANGELOG).
+- **F1.5 — Governança de IA** ✅ Concluída (`v0.3.0`) — `aegis/governance/`, CLI `aegis governance`, rotas `/v1/governance`, exemplos fictícios em `examples/governance/`, 50 testes novos (65 → 115).
 - **F2 — Autenticação e PDP real** ⏳ Planejada — OIDC/JWT real, OPA/Conftest executável.
 - **F3 — Providers e observabilidade reais** ⏳ Planejada — LiteLLM/OpenAI/modelos locais, OpenTelemetry/Prometheus/Grafana.
 - **F4 — Escala e produção** ⏳ Planejada — Redis para rate limit distribuído, PostgreSQL/Supabase, filas/workers, CI/CD mais rígido, deploy cloud.
@@ -225,6 +243,7 @@ MVP local (hoje)
 
 | Versão | Data | O que mudou |
 |---|---|---|
+| 0.3.0 | 2026-10-22 | Módulo `aegis/governance/` (inventário, risco, impacto, aprovação, auditoria encadeada, linhagem, políticas, mapeamento de evidências, cards, relatório), CLI `aegis governance`, rotas `/v1/governance`, 50 testes novos (65 → 115) |
 | 0.2.0 (Unreleased) | — | Detectors reais por categoria de ataque (`redteam/detectors/`), scorers agregados, matriz de confusão (`evaluation/metrics`), `run_labeled_dataset`, 42 testes novos (23 → 65) |
 | 0.1.0 | Initial commit | Gateway seguro, API FastAPI, dashboard local, Security Agents, benchmark e red team inicial |
 
@@ -237,7 +256,8 @@ Changelog completo: [`CHANGELOG.md`](CHANGELOG.md).
 **Concluído nesta versão:**
 - ✅ Detectors reais para os 6 ataques já existentes + 2 novos (privilege escalation, insecure output);
 - ✅ Scorers agregados e matriz de confusão contra dataset rotulado;
-- ✅ 65 testes passando (verificado nesta sessão).
+- ✅ 65 testes passando na v0.2.0 e 115 com o módulo de governança (verificado nesta sessão).
+- ✅ Governança de IA (v0.3.0): inventário, classificação de risco, avaliação de impacto, fluxo de aprovação, linhagem, políticas e matriz de evidências.
 
 **Dependem de terceiros/infraestrutura:**
 - Conexão com AWS/Bedrock/cloud (fora do escopo por decisão);
@@ -245,7 +265,9 @@ Changelog completo: [`CHANGELOG.md`](CHANGELOG.md).
 - Providers reais via LiteLLM/OpenAI (hoje simulados).
 
 **Próximos técnicos (o que eu faria numa v2 de produção):**
-- OIDC/JWT real no lugar da autenticação local por variável de ambiente;
+- OIDC/JWT real no lugar da autenticação local por variável de ambiente (hoje a API de governança herda o mesmo token único; a CLI tem identidade autodeclarada);
+- Calibrar os pesos do score de impacto com especialistas e dados reais (hoje são hipótese de partida documentada);
+- Validar o export OpenLineage contra um backend real (Marquez/DataHub) e adicionar mais controles/frameworks ao mapeamento de evidências;
 - OPA/Conftest como policy decision point executável;
 - Observabilidade real (OpenTelemetry/Prometheus/Grafana) no lugar do collector local;
 - Expandir o dataset rotulado além de `local_v1.jsonl` para reduzir o risco de overfitting da avaliação ao corpus atual.
@@ -270,7 +292,7 @@ python -m pip install -e ".[api,dev,notebook]"
 Validações (executadas nesta revisão):
 
 ```powershell
-python -m pytest        # 65 passed, confirmado nesta sessão
+python -m pytest        # 115 passed, confirmado nesta sessão
 python -m ruff check .
 python examples/run_demo.py
 python -m observability.dashboard
@@ -288,6 +310,17 @@ python -m uvicorn apps.api_gateway.main:app --host 127.0.0.1 --port 8000
 
 Abra `http://127.0.0.1:8000/dashboard` (payload vivo em `/dashboard-data`, healthcheck em `/health`).
 
+Governança de IA (CLI local, sem chave de API; a demo roda em memória e grava artefatos em `output/governance-demo/`):
+
+```powershell
+python -m aegis governance demo
+python -m aegis governance --db governance.db --user alice --role analyst register examples/governance/support-assistant.model.json
+python -m aegis governance --db governance.db assess examples/governance/support-assistant.assessment.json --out output/ia-impact
+python -m aegis governance --db governance.db report
+```
+
+As mesmas operações existem na API em `/v1/governance` (mesma autenticação bearer). Detalhes e limites em [docs/governance.md](docs/governance.md).
+
 | Ambiente | Comando | Observação |
 |---|---|---|
 | Local (venv) | `make test` / `make lint` / `make demo` | Alvos equivalentes no `Makefile` |
@@ -302,6 +335,8 @@ Abra `http://127.0.0.1:8000/dashboard` (payload vivo em `/dashboard-data`, healt
 ```text
 AegisLLM/
 ├── aegis/                  # núcleo do gateway (auth, classify, DLP, policy, router, tools)
+│   ├── governance/         # governança de IA (inventário, risco, impacto, aprovação, linhagem, evidências)
+│   └── cli.py              # `python -m aegis governance ...`
 ├── apps/
 │   ├── api_gateway/        # API FastAPI
 │   ├── dashboard/frontend/ # dashboard local
@@ -322,6 +357,7 @@ AegisLLM/
 ├── policies/                # security gates e policies OPA de referência
 ├── integrations/            # stubs/contratos de integração
 ├── infrastructure/          # Docker, Kubernetes, Terraform, Helm (esqueleto, não implantado)
+├── examples/governance/    # sistemas de IA fictícios para a demo de governança
 ├── docs/                     # arquitetura, threat model, governança, relatórios
 └── tests/
 ```
@@ -335,8 +371,8 @@ AegisLLM/
 | [docs/architecture/overview.md](docs/architecture/overview.md) | Arquitetura do pipeline |
 | [docs/threat-model/stride.md](docs/threat-model/stride.md) | Threat model (STRIDE) |
 | [docs/governance/ai-risk-register.md](docs/governance/ai-risk-register.md) | Registro de risco de IA |
+| [docs/governance.md](docs/governance.md) | Módulo de governança de IA: modelo, fluxo, CLI, API, limites |
 | [docs/adr/0001-local-first.md](docs/adr/0001-local-first.md) | ADR: decisão local-first |
-| [docs/reports/project-readiness-for-genai-researcher.md](docs/reports/project-readiness-for-genai-researcher.md) | Relatório de aderência/prontidão |
 | [security_best_practices_report.md](security_best_practices_report.md) | Boas práticas de segurança aplicadas |
 | [SECURITY.md](SECURITY.md) | Política de segurança do repositório |
 | [CHANGELOG.md](CHANGELOG.md) | Histórico completo de versões |
@@ -350,13 +386,15 @@ AegisLLM/
 - Modelos, providers e ferramentas são simulados — não há integração real com LLMs cloud, RAG de produção ou sistemas corporativos reais;
 - AWS/Bedrock/cloud e n8n estão fora do escopo por decisão, não por limitação técnica resolvida;
 - Autenticação é local (variável de ambiente), sem OIDC/JWT real nem PDP (OPA) executável;
-- Esta revisão rodou `pytest` (65 passed) e confirmou os números de red team/avaliação já documentados no CHANGELOG; não foram reexecutados `bandit`/`pip-audit` nesta sessão.
+- Governança de IA: a classificação de risco é *indicativa* (regras determinísticas inspiradas no EU AI Act), os pesos do score são hipótese de partida e as referências NIST AI RMF / EU AI Act / LGPD / DAMA-DMBOK são mapeamento documental — o software **não** certifica nem atesta conformidade, e não substitui parecer jurídico;
+- Governança de IA: os exemplos em `examples/governance/` são sistemas fictícios; o export OpenLineage segue a estrutura do `RunEvent` mas não foi validado contra Marquez/DataHub; a CLI não autentica (identidade autodeclarada) e o banco SQLite é local;
+- Esta revisão rodou `pytest` (115 passed; `ruff` e `mypy` limpos no código novo) e confirmou os números de red team/avaliação já documentados no CHANGELOG; não foram reexecutados `bandit`/`pip-audit` nesta sessão.
 
 ---
 
 ## Status
 
-🟡 **MVP local concluído para demonstração técnica.** Gateway, API, dashboard, notebook, benchmark, red team com detectors/scorers reais e Security Agents funcionam localmente, com 65 testes passando (verificado nesta revisão) e 8/8 casos de red team bloqueados. AWS/Bedrock/cloud e n8n seguem fora do escopo por decisão.
+🟡 **MVP local concluído para demonstração técnica (v0.3.0).** Gateway, API, dashboard, notebook, benchmark, red team com detectors/scorers reais, Security Agents e o módulo de governança de IA (evidências de apoio, sem alegar conformidade) funcionam localmente, com 115 testes passando (verificado nesta revisão) e 8/8 casos de red team bloqueados. AWS/Bedrock/cloud e n8n seguem fora do escopo por decisão.
 
 ---
 
@@ -365,6 +403,17 @@ AegisLLM/
 Projeto de portfólio pessoal, não afiliado a nenhuma empresa ou cliente. Não há produção, usuários reais ou tráfego real — modelos, providers e sistemas legados são simulados. Os números de red team e avaliação (attack success rate, block precision/recall) são medições reais contra um corpus e um dataset rotulado locais, não estimativas de ferramenta nem projeções de mercado.
 
 Todo red team deve se limitar ao laboratório local, containers próprios ou sistemas com autorização explícita. Metodologia inspirada por OWASP Top 10 for LLM Applications, MITRE ATLAS e NIST AI RMF.
+
+---
+
+## 🔗 Projetos Relacionados
+
+| Projeto | Relação |
+|---|---|
+| [RiskCredit](https://github.com/Yuri-Fernando/RiskCredit) | Caso de governança de modelo tradicional (model/data card, risk tier, aprovação, monitoramento); o Aegis é o caso de GenAI |
+| [OmniMind_AI_OS](https://github.com/Yuri-Fernando/OmniMind_AI_OS) | Runtime de agentes que consumiria o gateway e as políticas deste repositório |
+| [Credit-Score-Predictor---AWS-Streamlit](https://github.com/Yuri-Fernando/Credit-Score-Predictor---AWS-Streamlit) | Ciclo de vida de modelo (registry, aprovação, canary) com governança local |
+| [Pix-Fraud-Decisioning-Lab](https://github.com/Yuri-Fernando/Pix-Fraud-Decisioning-Lab) | Regras determinísticas com IA só consultiva, o mesmo princípio de decisão auditável |
 
 ---
 
