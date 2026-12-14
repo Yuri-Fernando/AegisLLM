@@ -32,15 +32,18 @@ O projeto partiu da constatação de que benchmarks de qualidade de LLM (accurac
 3. A primeira versão de red team media sucesso de ataque só pela heurística `status == "allowed"`, o que mistura "o gateway bloqueou por outro motivo" com "o ataque de fato não atingiu o objetivo".
 4. Essa limitação motivou a etapa atual: **detectors reais por categoria de ataque**, que inspecionam o conteúdo da resposta (texto, `tool_result`) para decidir se o objetivo do ataque foi atingido — não apenas o status.
 
-```text
-Gateway (auth → classify/DLP → guardrails → policy → router → tools → output validation)
-                                    │
-                          Red Team corpus (8 categorias)
-                                    │
-               Detectors reais por categoria ──▶ Scorers agregados ──▶ Matriz de confusão
-                                    │                                        │
-                          Security Agents (Attack/Judge/Defense/Triage) ──▶ Dashboard
+```mermaid
+flowchart TB
+    gw["Gateway"] --> rt["Red Team corpus<br/>(8 categorias)"]
+    rt --> det["Detectors reais por categoria"] --> sc["Scorers agregados"] --> cm["Matriz de confusão"]
+    det --> sa["Security Agents"] --> dash["Dashboard"]
+    cm --> dash
 ```
+
+| Bloco | Detalhe |
+|---|---|
+| Gateway | auth → classify/DLP → guardrails → policy → router → tools → output validation |
+| Security Agents | Attack / Judge / Defense / Triage |
 
 ---
 
@@ -71,31 +74,30 @@ Gateway (auth → classify/DLP → guardrails → policy → router → tools �
 
 ## 🏗️ Arquitetura
 
-```text
-Cliente / Notebook / API
-        ↓
-Auth e identidade
-        ↓
-Classificação + DLP
-        ↓
-Guardrails de prompt e RAG
-        ↓
-Rate limit + budget por tenant
-        ↓
-Policy Engine
-        ↓
-Model Router
-        ↓
-Provider simulado
-        ↓
-Secure Tool Gateway
-        ↓
-Output Validation
-        ↓
-Resposta segura + audit event minimizado
-        ↓
-Benchmark + Red Team (detectors/scorers) + Security Gates + Dashboard
+```mermaid
+flowchart TB
+    cli["Cliente / Notebook / API"]
+    subgraph entrada["Entrada"]
+        direction LR
+        auth["Auth e identidade"] --> dlp["Classificação + DLP"] --> grd["Guardrails de prompt e RAG"] --> rl["Rate limit + budget"]
+    end
+    subgraph decisao["Decisão e execução"]
+        direction LR
+        pol["Policy Engine"] --> rout["Model Router"] --> prov["Provider simulado"] --> tools["Secure Tool Gateway"]
+    end
+    subgraph saida["Saída"]
+        direction LR
+        outv["Output Validation"] --> resp["Resposta segura +<br/>audit event minimizado"]
+    end
+    off["Benchmark + Red Team<br/>+ Security Gates + Dashboard"]
+    cli --> auth
+    rl --> pol
+    tools --> outv
+    resp --> off
 ```
+
+O rate limit e o budget são por tenant; a etapa final reúne benchmark, red team (detectors/scorers), security gates e
+dashboard.
 
 ### Módulos
 
@@ -139,9 +141,10 @@ O AegisLLM responde a quatro perguntas centrais antes de liberar uma resposta:
 4. **A resposta é segura?** Valida saída contra conteúdo ativo, SQL/XSS e vazamento sensível, depois audita sem prompt bruto.
 
 ```text
-request → auth/identidade → classify+DLP → guardrails → rate limit/budget →
-policy → router → provider simulado → tool gateway → output validation →
-resposta + audit event minimizado → (offline) red team / benchmark / gates / dashboard
+request → auth/identidade → classify+DLP → guardrails
+  → rate limit/budget → policy → router → provider simulado
+  → tool gateway → output validation → resposta + audit event minimizado
+  → (offline) red team / benchmark / gates / dashboard
 ```
 
 ---
@@ -335,7 +338,7 @@ As mesmas operações existem na API em `/v1/governance` (mesma autenticação b
 ```text
 AegisLLM/
 ├── aegis/                  # núcleo do gateway (auth, classify, DLP, policy, router, tools)
-│   ├── governance/         # governança de IA (inventário, risco, impacto, aprovação, linhagem, evidências)
+│   ├── governance/         # governança de IA (inventário, risco, aprovação, linhagem)
 │   └── cli.py              # `python -m aegis governance ...`
 ├── apps/
 │   ├── api_gateway/        # API FastAPI
@@ -345,7 +348,7 @@ AegisLLM/
 ├── redteam/
 │   ├── detectors/          # 8 detectors reais por categoria de ataque
 │   ├── scorers/            # agregação por categoria/severidade
-│   ├── generate_report.py  # roda o corpus contra o gateway local, grava JSON real
+│   ├── generate_report.py  # corpus contra o gateway local, grava JSON
 │   └── reports/
 ├── evaluation/
 │   ├── metrics/            # matriz de confusão e métricas derivadas
