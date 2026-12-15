@@ -213,20 +213,22 @@ Esses números vêm de um corpus e um dataset rotulado **locais e de escopo limi
 
 ## 🔭 Visão de Longo Prazo
 
-```text
-MVP local (hoje)
-   ├── Gateway + policy + router + tool gateway
-   ├── Red team com detectors/scorers reais
-   ├── Avaliação com matriz de confusão
-   └── Security Agents + dashboard local
-                    │
-                    ▼
-        Produção (fora do escopo atual)
-   ├── Auth OIDC/JWT real + OPA como PDP executável
-   ├── Providers reais (LiteLLM/OpenAI/modelos locais)
-   ├── Observabilidade real (OTel/Prometheus/Grafana)
-   ├── Rate limit distribuído (Redis) + persistência gerenciada
-   └── CI/CD mais rígido + deploy cloud
+```mermaid
+flowchart TB
+    subgraph MVP["MVP local (hoje)"]
+        M1["Gateway + policy + router + tool gateway"]
+        M2["Red team com detectors e scorers reais"]
+        M3["Avaliação com matriz de confusão"]
+        M4["Security Agents + dashboard local"]
+    end
+    subgraph PROD["Produção (fora do escopo atual)"]
+        P1["Auth OIDC/JWT + OPA como PDP"]
+        P2["Providers reais: LiteLLM, OpenAI, locais"]
+        P3["Observabilidade: OTel, Prometheus, Grafana"]
+        P4["Rate limit distribuído (Redis) + persistência"]
+        P5["CI/CD mais rígido + deploy cloud"]
+    end
+    MVP --> PROD
 ```
 
 ---
@@ -337,9 +339,9 @@ As mesmas operações existem na API em `/v1/governance` (mesma autenticação b
 
 ```text
 AegisLLM/
-├── aegis/                  # núcleo do gateway (auth, classify, DLP, policy, router, tools)
-│   ├── governance/         # governança de IA (inventário, risco, aprovação, linhagem)
-│   └── cli.py              # `python -m aegis governance ...`
+├── aegis/                  # núcleo: auth, classify, DLP, policy, router, tools
+│   ├── governance/         # inventário, risco, aprovação, linhagem
+│   └── cli.py              # python -m aegis governance ...
 ├── apps/
 │   ├── api_gateway/        # API FastAPI
 │   ├── dashboard/frontend/ # dashboard local
@@ -347,21 +349,21 @@ AegisLLM/
 │   └── legacy_mock/        # sistemas legados simulados
 ├── redteam/
 │   ├── detectors/          # 8 detectors reais por categoria de ataque
-│   ├── scorers/            # agregação por categoria/severidade
-│   ├── generate_report.py  # corpus contra o gateway local, grava JSON
+│   ├── scorers/            # agregação por categoria e severidade
+│   ├── generate_report.py  # roda o corpus contra o gateway local
 │   └── reports/
 ├── evaluation/
 │   ├── metrics/            # matriz de confusão e métricas derivadas
-│   ├── datasets/           # local_v1.jsonl (dataset rotulado)
+│   ├── datasets/           # local_v1.jsonl (rotulado)
 │   ├── baselines/          # local_v1.json
 │   └── gates.py
 ├── security_agents/        # Attack, Judge, Defense, Triage, Orchestrator
-├── observability/          # dashboard payload, schemas, alertas, collector local
-├── policies/                # security gates e policies OPA de referência
-├── integrations/            # stubs/contratos de integração
-├── infrastructure/          # Docker, Kubernetes, Terraform, Helm (esqueleto, não implantado)
-├── examples/governance/    # sistemas de IA fictícios para a demo de governança
-├── docs/                     # arquitetura, threat model, governança, relatórios
+├── observability/          # payload do dashboard, schemas, alertas
+├── policies/               # security gates e policies OPA de referência
+├── integrations/           # contratos de integração
+├── infrastructure/         # Docker, K8s, Terraform, Helm (esqueleto)
+├── examples/governance/    # sistemas de IA fictícios para a demo
+├── docs/                   # arquitetura, threat model, governança
 └── tests/
 ```
 
