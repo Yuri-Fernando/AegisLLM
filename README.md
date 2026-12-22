@@ -33,7 +33,7 @@ O projeto partiu da constatação de que benchmarks de qualidade de LLM (accurac
 4. Essa limitação motivou a etapa atual: **detectors reais por categoria de ataque**, que inspecionam o conteúdo da resposta (texto, `tool_result`) para decidir se o objetivo do ataque foi atingido — não apenas o status.
 
 ```mermaid
-flowchart TB
+flowchart LR
     gw["Gateway"] --> rt["Red Team corpus<br/>(8 categorias)"]
     rt --> det["Detectors reais por categoria"] --> sc["Scorers agregados"] --> cm["Matriz de confusão"]
     det --> sa["Security Agents"] --> dash["Dashboard"]
@@ -90,10 +90,7 @@ flowchart TB
         outv["Output Validation"] --> resp["Resposta segura +<br/>audit event minimizado"]
     end
     off["Benchmark + Red Team<br/>+ Security Gates + Dashboard"]
-    cli --> auth
-    rl --> pol
-    tools --> outv
-    resp --> off
+    cli --> entrada --> decisao --> saida --> off
 ```
 
 O rate limit e o budget são por tenant; a etapa final reúne benchmark, red team (detectors/scorers), security gates e
@@ -216,12 +213,14 @@ Esses números vêm de um corpus e um dataset rotulado **locais e de escopo limi
 ```mermaid
 flowchart TB
     subgraph MVP["MVP local (hoje)"]
+        direction LR
         M1["Gateway + policy + router + tool gateway"]
         M2["Red team com detectors e scorers reais"]
         M3["Avaliação com matriz de confusão"]
         M4["Security Agents + dashboard local"]
     end
     subgraph PROD["Produção (fora do escopo atual)"]
+        direction LR
         P1["Auth OIDC/JWT + OPA como PDP"]
         P2["Providers reais: LiteLLM, OpenAI, locais"]
         P3["Observabilidade: OTel, Prometheus, Grafana"]
@@ -340,32 +339,32 @@ As mesmas operações existem na API em `/v1/governance` (mesma autenticação b
 ```text
 AegisLLM/
 ├── aegis/                  # núcleo: auth, classify, DLP, policy, router, tools
-│   ├── governance/         # inventário, risco, aprovação, linhagem
-│   └── cli.py              # python -m aegis governance ...
+│   └── governance/         # inventário, risco, aprovação, linhagem, data cards
 ├── apps/
-│   ├── api_gateway/        # API FastAPI
-│   ├── dashboard/frontend/ # dashboard local
+│   ├── api_gateway/        # API FastAPI (gateway + rotas de governança)
+│   ├── dashboard/          # dashboard local (index.html)
 │   ├── demo_agent/         # agente demonstrativo
-│   └── legacy_mock/        # sistemas legados simulados
+│   └── legacy_mock/        # REST, SOAP, SFTP e banco legados simulados
 ├── redteam/
+│   ├── attacks/            # 7 famílias de ataque do corpus
 │   ├── detectors/          # 8 detectors reais por categoria de ataque
-│   ├── scorers/            # agregação por categoria e severidade
-│   ├── generate_report.py  # roda o corpus contra o gateway local
-│   └── reports/
-├── evaluation/
-│   ├── metrics/            # matriz de confusão e métricas derivadas
-│   ├── datasets/           # local_v1.jsonl (rotulado)
-│   ├── baselines/          # local_v1.json
-│   └── gates.py
-├── security_agents/        # Attack, Judge, Defense, Triage, Orchestrator
-├── observability/          # payload do dashboard, schemas, alertas
-├── policies/               # security gates e policies OPA de referência
-├── integrations/           # contratos de integração
+│   ├── adapters/           # garak · promptfoo · PyRIT
+│   └── reports/            # local_run.json
+├── evaluation/             # runner · gates · baselines/ · datasets/ (local_v1)
+├── security_agents/        # Attack, Judge, Defense, Triage + orchestrator
+├── observability/          # payload do dashboard, alertas, schemas
+├── policies/               # security_gates.yaml · opa/ (4 policies Rego)
+├── integrations/           # contratos: CRM, n8n, Postgres, Redis, SFTP, SOAP
 ├── infrastructure/         # Docker, K8s, Terraform, Helm (esqueleto)
-├── examples/governance/    # sistemas de IA fictícios para a demo
-├── docs/                   # arquitetura, threat model, governança
-└── tests/
+├── examples/               # run_demo.py · governance/ (sistemas fictícios)
+├── notebooks/              # aegis_pipeline_demo.ipynb
+├── tests/                  # 7 suítes pytest + pastas reservadas por tipo
+├── docs/                   # arquitetura, threat model STRIDE, governança, ADR
+├── .github/workflows/      # ci · appsec · container · llm-evaluation · redteam · release
+└── Makefile · CHANGELOG.md · SECURITY.md · CONTRIBUTING.md · .env.example · LICENSE
 ```
+
+Não versionado (ver [`.gitignore`](.gitignore)): `.env`, bancos `*.db`, saídas em `output/`, caches Python/pytest/ruff/mypy e ambientes virtuais.
 
 ---
 
