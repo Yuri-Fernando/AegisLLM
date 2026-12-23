@@ -214,18 +214,12 @@ Esses números vêm de um corpus e um dataset rotulado **locais e de escopo limi
 flowchart TB
     subgraph MVP["MVP local (hoje)"]
         direction LR
-        M1["Gateway + policy + router + tool gateway"]
-        M2["Red team com detectors e scorers reais"]
-        M3["Avaliação com matriz de confusão"]
-        M4["Security Agents + dashboard local"]
+        M1["Gateway + policy + router + tool gateway"] ~~~ M2["Red team com detectors e scorers reais"] ~~~ M3["Avaliação com matriz de confusão"] ~~~ M4["Security Agents + dashboard local"]
     end
     subgraph PROD["Produção (fora do escopo atual)"]
         direction LR
-        P1["Auth OIDC/JWT + OPA como PDP"]
-        P2["Providers reais: LiteLLM, OpenAI, locais"]
-        P3["Observabilidade: OTel, Prometheus, Grafana"]
-        P4["Rate limit distribuído (Redis) + persistência"]
-        P5["CI/CD mais rígido + deploy cloud"]
+        P1["Auth OIDC/JWT + OPA como PDP"] ~~~ P2["Providers reais: LiteLLM, OpenAI, locais"] ~~~ P3["Observabilidade: OTel, Prometheus, Grafana"]
+        P4["Rate limit distribuído (Redis) + persistência"] ~~~ P5["CI/CD mais rígido + deploy cloud"]
     end
     MVP --> PROD
 ```
